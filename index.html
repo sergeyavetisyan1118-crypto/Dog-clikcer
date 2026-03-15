@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Telegram Doge Clicker</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: #1a1d21;
+            --text-color: #ffffff;
+            --hint-color: #7f8c8d;
+            --primary-color: #3390ec;
+            --secondary-bg-color: #2c3e50;
+            --green-color: #2ecc71;
+            --gold-color: #f1c40f;
+        }
+
+        body { 
+            background-color: var(--bg-color); 
+            color: var(--text-color); 
+            font-family: sans-serif; 
+            margin: 0; padding: 0; height: 100vh; 
+            display: flex; flex-direction: column; overflow: hidden; user-select: none;
+        }
+
+        .page { display: none; flex-direction: column; align-items: center; width: 100%; height: 100%; padding-top: 20px; box-sizing: border-box; overflow-y: auto; padding-bottom: 100px; }
+        .page.active { display: flex; }
+
+        .header { text-align: center; width: 100%; margin-top: 10px; margin-bottom: 10px; }
+        .score { font-size: 44px; font-weight: 800; color: var(--gold-color); margin: 0; }
+        .passive { color: var(--green-color); font-size: 14px; margin-top: 2px; }
+
+        .clicker-container { display: flex; flex-grow: 1; align-items: center; justify-content: center; min-height: 300px; }
+        
+        #dog-clicker {
+            width: 200px; height: 200px; background: #f39c12; 
+            border-radius: 50%; border: 8px solid #f1c40f; 
+            position: relative; cursor: pointer; transition: transform 0.05s;
+            box-shadow: 0 15px 40px rgba(243, 156, 18, 0.3);
+            display: flex; align-items: center; justify-content: center;
+        }
+        #dog-clicker:active { transform: scale(0.96); }
+        .eye { width: 30px; height: 30px; background: black; border-radius: 50%; position: absolute; top: 70px; }
+        .eye.left { left: 55px; } .eye.right { right: 55px; }
+        .pupil { width: 12px; height: 12px; background: white; border-radius: 50%; position: absolute; top: 5px; left: 8px; }
+        .nose { width: 26px; height: 18px; background: #c0392b; border-radius: 12px; position: absolute; top: 115px; }
+
+        /* Стили Топа (Тир-лист) */
+        .leaderboard { width: 90%; background: var(--secondary-bg-color); border-radius: 20px; padding: 10px; }
+        .leader-item { 
+            display: flex; align-items: center; padding: 12px; 
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .leader-item:last-child { border-bottom: none; }
+        .rank { width: 30px; font-weight: bold; color: var(--gold-color); }
+        .name { flex-grow: 1; margin-left: 10px; font-weight: 500; }
+        .points { font-weight: bold; color: var(--green-color); }
+
+        /* Магазин */
+        .shop-list { width: 90%; display: flex; flex-direction: column; gap: 10px; }
+        .item { 
+            background: var(--secondary-bg-color); padding: 15px; border-radius: 16px; 
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .buy-btn { background: var(--primary-color); color: white; border: none; padding: 10px 15px; border-radius: 10px; font-weight: bold; }
+        .buy-btn:disabled { background: #7f8c8d; opacity: 0.5; }
+
+        /* Навигация */
+        .navbar {
+            position: fixed; bottom: 15px; width: 94%; height: 70px; 
+            background: #2c3e50; border-radius: 25px; display: flex; 
+            justify-content: space-around; align-items: center; left: 3%;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.3);
+        }
+        .nav-btn { background: none; border: none; color: var(--hint-color); font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+        .nav-btn.active { color: var(--primary-color); }
+        .nav-icon { font-size: 22px; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="score">🦴 <span id="count">0</span></div>
+        <div class="passive">+<span id="per-sec">0</span>/сек</div>
+    </div>
+
+    <div id="page-clicker" class="page active">
+        <div class="clicker-container">
+            <div id="dog-clicker">
+                <div class="eye left"><div class="pupil"></div></div>
+                <div class="eye right"><div class="pupil"></div></div>
+                <div class="nose"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-shop" class="page">
+        <h2 style="width: 90%;">Магазин</h2>
+        <div class="shop-list">
+            <div class="item">
+                <div><strong>🥣 Миска</strong><br><small>50 🦴 | +1/сек</small></div>
+                <button class="buy-btn" id="buy-bowl" onclick="buyItem('bowl', 50, 1)">Купить</button>
+            </div>
+            <div class="item">
+                <div><strong>🎾 Мяч</strong><br><small>250 🦴 | +5/сек</small></div>
+                <button class="buy-btn" id="buy-ball" onclick="buyItem('ball', 250, 5)">Купить</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-top" class="page">
+        <h2 style="width: 90%;">Топ Собак 🏆</h2>
+        <div class="leaderboard">
+            <div class="leader-item">
+                <span class="rank">1</span>
+                <span class="name">Крипто-Пёс</span>
+                <span class="points">1,250,000</span>
+            </div>
+            <div class="leader-item">
+                <span class="rank">2</span>
+                <span class="name">Богатый Хатико</span>
+                <span class="points">850,000</span>
+            </div>
+            <div class="leader-item">
+                <span class="rank">3</span>
+                <span class="name">Быстрый Шпиц</span>
+                <span class="points">500,000</span>
+            </div>
+            <div class="leader-item" style="background: rgba(51, 144, 236, 0.1); border-radius: 10px;">
+                <span class="rank">?</span>
+                <span class="name">Вы (Тут будете вы)</span>
+                <span id="your-rank-score" class="points">0</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="navbar">
+        <button class="nav-btn active" onclick="showPage('clicker')">
+            <span class="nav-icon">🐶</span>Главная
+        </button>
+        <button class="nav-btn" onclick="showPage('shop')">
+            <span class="nav-icon">🛒</span>Магазин
+        </button>
+        <button class="nav-btn" onclick="showPage('top')">
+            <span class="nav-icon">🏆</span>Топ
+        </button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        let count = parseFloat(localStorage.getItem('dogScore')) || 0;
+        let income = parseInt(localStorage.getItem('dogIncome')) || 0;
+
+        function updateDisplay() {
+            const displayCount = Math.floor(count);
+            document.getElementById('count').innerText = displayCount;
+            document.getElementById('per-sec').innerText = income;
+            document.getElementById('your-rank-score').innerText = displayCount;
+            
+            if(document.getElementById('buy-bowl')) document.getElementById('buy-bowl').disabled = count < 50;
+            if(document.getElementById('buy-ball')) document.getElementById('buy-ball').disabled = count < 250;
+            
+            localStorage.setItem('dogScore', count);
+            localStorage.setItem('dogIncome', income);
+            localStorage.setItem('lastVisit', Date.now());
+        }
+
+        document.getElementById('dog-clicker').addEventListener('click', () => {
+            count++;
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+            updateDisplay();
+        });
+
+        window.showPage = function(pageId) {
+            if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+            
+            const btnIndex = { 'clicker': 0, 'shop': 1, 'top': 2 };
+            document.querySelectorAll('.nav-btn')[btnIndex[pageId]].classList.add('active');
+        };
+
+        window.buyItem = function(id, price, add) {
+            if (count >= price) {
+                count -= price;
+                income += add;
+                if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+                updateDisplay();
+            }
+        };
+
+        setInterval(() => { if(income > 0) { count += income; updateDisplay(); } }, 1000);
+        updateDisplay();
+        if(tg.expand) tg.expand();
+    </script>
+</body>
+</html>
